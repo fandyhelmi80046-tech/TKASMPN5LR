@@ -285,7 +285,7 @@ th{background:var(--fl);font-weight:600}.ac{white-space:nowrap}
 const API_URL = "https://script.google.com/macros/s/AKfycbw_mgfhp22-2B-05tqHvvh3s7C69oPYr8i2AyxVx704y1SndFZPVWQQ27X2qWK0PYbs/exec";
 
 document.addEventListener("DOMContentLoaded", function() {
-const VER = "2026-11-25.AnalisisSoal+HapusFilter";
+const VER = "2026-11-25.AnalisisSoal+HapusFilter+AutoFS";
 const $ = i => document.getElementById(i);
 const on = (i, ev, fn) => { const el = $(i); if (el) el[ev] = fn; };
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -331,12 +331,32 @@ function go(n) {
 
 function enterFullScreen() {
   try {
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
     const el = document.documentElement;
     if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
     else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
     else if (el.msRequestFullscreen) el.msRequestFullscreen();
   } catch (e) {}
 }
+
+// 1. Coba langsung masuk fullscreen saat aplikasi pertama kali dibuka
+enterFullScreen();
+
+// 2. Fallback otomatis pada interaksi pertama pengguna di halaman awal
+const autoFsInit = () => {
+  enterFullScreen();
+  if (document.fullscreenElement || document.webkitFullscreenElement) {
+    document.removeEventListener("pointerdown", autoFsInit);
+    document.removeEventListener("keydown", autoFsInit);
+  }
+};
+document.addEventListener("pointerdown", autoFsInit);
+document.addEventListener("keydown", autoFsInit);
+
+// 3. Kunci ulang ke fullscreen jika peserta keluar (tekan Esc) saat ujian berlangsung
+document.addEventListener("pointerdown", () => {
+  if (!$("v5").classList.contains("hidden")) enterFullScreen();
+});
 
 let me, mapel, jenjang, Qs, ans, flg, cur, left, tmr, cx;
 const rtok = () => { const c = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; return Array.from({ length: 5 }, () => c[Math.floor(Math.random() * c.length)]).join("") + "5"; };
