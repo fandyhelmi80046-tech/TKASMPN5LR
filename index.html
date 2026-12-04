@@ -761,8 +761,7 @@ function readF() {
 
 function parseQ(txt) {
   const out = []; let c = null; const fl = () => { if (c && c.o.length === 4 && c.a >= 0) out.push(c); c = null; };
-  txt.split(/?
-/).forEach(l => {
+  txt.split(/\r?\n/).forEach(l => {
     l = l.trim(); if (!l) return; let m;
     if (m = l.match(/^(?:kunci|jawaban)\s*[:=]\s*([A-Da-d])/i)) { if (c) c.a = "abcd".indexOf(m[1].toLowerCase()); }
     else if (m = l.match(/^gambar\s*[:=]\s*(.+)/i)) { if (c) c.g = m[1].trim(); }
@@ -829,8 +828,7 @@ function act(a, i) {
     case "usv": { const o = { u: gv("a_u"), p: gv("a_pw"), n: gv("a_n"), g: gv("a_g"), k: gv("a_kl"), role: gv("a_r") === "admin" ? "admin" : undefined }; if (!o.u || !o.p || !o.n) return; const x = DB.users.findIndex(u => u.u === (i || o.u)); if (x >= 0) DB.users[x] = { ...DB.users[x], ...o }; else DB.users.push(o); done(); break; }
     case "udel": if (i === me.u) return; ask("Hapus pengguna " + esc(i) + "?", () => { DB.users = DB.users.filter(u => u.u !== i); done(); }); break;
     case "uimp": dlg('<h3>Impor siswa</h3><p class="mu">Satu baris per siswa: <b>username, kata sandi, nama, kelas, jenis kelamin</b> (L / P atau Laki-Laki / Perempuan). Pisahkan dengan koma, titik koma, atau tab.</p><div class="fg">' + fileBox + '</div>' + btns("uisv")); $("a_f").onchange = readF; break;
-    case "uisv": $("a_ta").value.split(/?
-/).forEach(l => { const c = l.split(/[,;	]/).map(x => x.trim()); if (c.length < 3 || !c[0] || /^username$/i.test(c[0])) return; const rawG = (c[4] || "").toLowerCase(); const gNorm = /^l/.test(rawG) ? "Laki-Laki" : (/^p/.test(rawG) ? "Perempuan" : (c[4] || "")); const o = { u: c[0], p: c[1], n: c[2], k: c[3] || "", g: gNorm }, x = DB.users.findIndex(u => u.u === o.u); if (x >= 0) DB.users[x] = { ...DB.users[x], ...o }; else DB.users.push(o); }); done(); break;
+    case "uisv": $("a_ta").value.split(/\r?\n/).forEach(l => { const c = l.split(/[,;\t]/).map(x => x.trim()); if (c.length < 3 || !c[0] || /^username$/i.test(c[0])) return; const rawG = (c[4] || "").toLowerCase(); const gNorm = /^l/.test(rawG) ? "Laki-Laki" : (/^p/.test(rawG) ? "Perempuan" : (c[4] || "")); const o = { u: c[0], p: c[1], n: c[2], k: c[3] || "", g: gNorm }, x = DB.users.findIndex(u => u.u === o.u); if (x >= 0) DB.users[x] = { ...DB.users[x], ...o }; else DB.users.push(o); }); done(); break;
     case "sadd": dlg(sf()); break;
     case "sed": dlg(sf(DB.soal.find(q => q.id === i))); break;
     case "ssv": {
