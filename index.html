@@ -285,7 +285,7 @@ th{background:var(--fl);font-weight:600}.ac{white-space:nowrap}
 const API_URL = "https://script.google.com/macros/s/AKfycbw_mgfhp22-2B-05tqHvvh3s7C69oPYr8i2AyxVx704y1SndFZPVWQQ27X2qWK0PYbs/exec";
 
 document.addEventListener("DOMContentLoaded", function() {
-const VER = "2026-11-25.AnalisisSoal+HapusFilter+AutoFS";
+const VER = "2026-12-04.TokenPerSesi+AnalisisSoal+AutoFS";
 const $ = i => document.getElementById(i);
 const on = (i, ev, fn) => { const el = $(i); if (el) el[ev] = fn; };
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -606,7 +606,17 @@ const lv = () => LIVE;
 const hs = () => HASIL;
 const fmt = x => { x = Math.max(0, x || 0); const z = n => String(n).padStart(2, "0"); return z(Math.floor(x / 3600)) + ":" + z(Math.floor(x % 3600 / 60)) + ":" + z(x % 60); };
 const gv = i => $(i).value.trim(), mapels = () => [...new Set(DB.soal.map(q => q.mapel))];
-const MENU = [["dash", "Dasbor"], ["users", "Data Pengguna"], ["soal", "Master Soal"], ["ujian", "Ujian"], ["token", "Token Ujian"], ["sesi", "Sesi Ujian"], ["kartu", "Kartu Ujian"], ["mon", "Monitor Live"], ["hasil", "Hasil dan Cetak"], ["ident", "Identitas Ujian"]];
+const MENU = [
+  ["dash", "Dasbor"],
+  ["users", "Data Pengguna"],
+  ["soal", "Master Soal"],
+  ["ujian", "Ujian"],
+  ["sesi", "Sesi & Token Ujian"],
+  ["kartu", "Kartu Ujian"],
+  ["mon", "Monitor Live"],
+  ["hasil", "Hasil dan Cetak"],
+  ["ident", "Identitas Ujian"]
+];
 let page = "dash", F = { m: "", p: "", hm: "", hp: "", ht: "", ks: "" }, mon;
 
 function nav(p) {
@@ -628,7 +638,7 @@ const opts = (a, cur) => a.map(x => '<option' + (cur === x ? " selected" : "") +
 const tpLabel = tp => tp === "pgk" ? '<span class="badge-tp pgk">PG Kompleks</span>' : (tp === "bs" ? '<span class="badge-tp bs">Benar / Salah</span>' : '<span class="badge-tp">Pilihan Ganda</span>');
 
 const P = {
-  dash() { const L = lv(); return '<div class="kp"><div><b>' + DB.users.filter(u => u.role !== "admin").length + '</b>Siswa</div><div><b>' + DB.soal.length + '</b>Soal</div><div><b>' + DB.ujian.filter(e => e.aktif).length + '</b>Ujian aktif</div><div><b>' + DB.sesi.length + '</b>Sesi</div><div><b>' + Object.values(L).filter(x => x.st !== "Selesai" && Date.now() - x.ts < OFF()).length + '</b>Sedang ujian</div></div><p class="mu">Urutan kerja: Master Soal (PG / PG Kompleks / Benar-Salah), Ujian, Token, Sesi, lalu Monitor dan Hasil.</p>'; },
+  dash() { const L = lv(); return '<div class="kp"><div><b>' + DB.users.filter(u => u.role !== "admin").length + '</b>Siswa</div><div><b>' + DB.soal.length + '</b>Soal</div><div><b>' + DB.ujian.filter(e => e.aktif).length + '</b>Ujian aktif</div><div><b>' + DB.sesi.length + '</b>Sesi</div><div><b>' + Object.values(L).filter(x => x.st !== "Selesai" && Date.now() - x.ts < OFF()).length + '</b>Sedang ujian</div></div><p class="mu">Urutan kerja: Master Soal (PG / PG Kompleks / Benar-Salah), Ujian, Buat Sesi & Generate Token per Sesi, lalu Monitor dan Hasil.</p>'; },
   users() { return '<div class="bar"><button class="b" data-a="uadd">+ Tambah</button><button class="b" data-a="uimp">Impor Siswa</button></div><table><tr><th>Username</th><th>Nama</th><th>Jenis Kelamin</th><th>Kelas</th><th>Peran</th><th></th></tr>' + DB.users.map(u => '<tr><td>' + esc(u.u) + '</td><td>' + esc(u.n) + '</td><td>' + esc(u.g || "-") + '</td><td>' + esc(u.k || "-") + '</td><td>' + (u.role === "admin" ? "Admin" : "Siswa") + '</td><td class="ac"><button class="b s" data-a="ued" data-i="' + esc(u.u) + '">Edit</button><button class="b s d" data-a="udel" data-i="' + esc(u.u) + '">Hapus</button></td></tr>').join("") + '</table>'; },
   soal() {
     const L = DB.soal.filter(q => (!F.m || q.mapel === F.m) && (!F.p || String(q.paket) === F.p));
@@ -636,15 +646,34 @@ const P = {
     return '<div class="bar"><button class="b" data-a="sadd">+ Buat Soal</button><button class="b" data-a="simp">Impor Soal</button><select data-f="m"><option value="">Semua mapel</option>' + opts(mapels(), F.m) + '</select><select data-f="p"><option value="">Semua paket</option>' + [1, 2, 3, 4].map(p => '<option value="' + p + '"' + (F.p == p ? " selected" : "") + '>Paket ' + p + '</option>').join("") + '</select>' + delBtn + '</div><table><tr><th>#</th><th>Mapel</th><th>Bentuk</th><th>Topik</th><th>Paket</th><th>Soal</th><th></th></tr>' + L.map((q, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(q.mapel) + '</td><td>' + tpLabel(q.tp || "pg") + '</td><td>' + esc(q.topik) + '</td><td>' + q.paket + '</td><td>' + (q.g ? '🖼️ ' : '') + esc(q.t.length > 75 ? q.t.slice(0, 75) + "…" : q.t) + '</td><td class="ac"><button class="b s" data-a="sed" data-i="' + q.id + '">Edit</button><button class="b s d" data-a="sdel" data-i="' + q.id + '">Hapus</button></td></tr>').join("") + '</table>';
   },
   ujian() { return '<div class="bar"><button class="b" data-a="eadd">+ Tambah Ujian</button></div><table><tr><th>Mata pelajaran</th><th>Paket</th><th>Soal</th><th>Durasi</th><th>Acak</th><th>Status</th><th></th></tr>' + DB.ujian.map(e => '<tr><td>' + esc(e.mapel) + '</td><td>Paket ' + e.paket + '</td><td>' + DB.soal.filter(q => q.mapel === e.mapel && q.paket === e.paket).length + '</td><td>' + e.menit + ' mnt</td><td><button class="b s ' + (e.acak !== false ? "g" : "") + '" data-a="eac" data-i="' + e.id + '">' + (e.acak !== false ? "Ya" : "Tidak") + '</button></td><td><button class="b s ' + (e.aktif ? "g" : "") + '" data-a="etg" data-i="' + e.id + '">' + (e.aktif ? "Aktif" : "Nonaktif") + '</button></td><td class="ac"><button class="b s d" data-a="edel" data-i="' + e.id + '">Hapus</button></td></tr>').join("") + '</table>'; },
-  token() { return '<table><tr><th>Ujian</th><th>Status</th><th>Token</th><th></th></tr>' + DB.ujian.map(e => '<tr><td>' + esc(e.mapel) + ' – Paket ' + e.paket + '</td><td>' + (e.aktif ? "Aktif" : "Nonaktif") + '</td><td><b class="tkn">' + (e.token || "(belum ada)") + '</b></td><td class="ac"><button class="b s" data-a="tgen" data-i="' + e.id + '">Generate</button><button class="b s d" data-a="tclr" data-i="' + e.id + '">Hapus token</button></td></tr>').join("") + '</table>'; },
-  sesi() { return '<div class="bar"><button class="b" data-a="zadd">+ Buat Sesi</button></div><table><tr><th>Sesi</th><th>Ujian</th><th>Tanggal</th><th>Jam mulai</th><th>Batas masuk</th><th>Peserta</th><th></th></tr>' + DB.sesi.map(z => { const e = DB.ujian.find(x => x.id === z.e); return '<tr><td>' + esc(z.nm) + '</td><td>' + (e ? esc(e.mapel) + " P" + e.paket : "-") + '</td><td>' + esc(z.tgl) + '</td><td>' + esc(z.jam) + '</td><td>' + (z.bm ? z.bm + " mnt" : "-") + '</td><td>' + z.ps.length + '</td><td class="ac"><button class="b s d" data-a="zdel" data-i="' + z.id + '">Hapus</button></td></tr>'; }).join("") + '</table>'; },
+  sesi() {
+    return '<div class="bar"><button class="b" data-a="zadd">+ Buat Sesi</button></div>' +
+      '<table><tr><th>Sesi</th><th>Ujian</th><th>Tanggal & Jam</th><th>Batas Masuk</th><th>Peserta</th><th>Token Sesi</th><th>Aksi</th></tr>' +
+      (DB.sesi.length ? DB.sesi.map(z => {
+        const e = DB.ujian.find(x => x.id === z.e);
+        return '<tr>' +
+          '<td><b>' + esc(z.nm) + '</b></td>' +
+          '<td>' + (e ? esc(e.mapel) + ' P' + e.paket : '-') + '</td>' +
+          '<td>' + esc(z.tgl) + '<br><small class="mu">' + esc(z.jam) + '</small></td>' +
+          '<td>' + (z.bm ? z.bm + ' mnt' : '-') + '</td>' +
+          '<td>' + z.ps.length + ' siswa</td>' +
+          '<td><b class="tkn" style="color:var(--bl)">' + (z.token || '<span class="mu" style="font-size:12px;letter-spacing:0">(belum ada)</span>') + '</b></td>' +
+          '<td class="ac">' +
+            '<button class="b s g" data-a="tgen" data-i="' + z.id + '">Generate Token</button>' +
+            (z.token ? '<button class="b s" style="background:#f59e0b;border-color:#f59e0b" data-a="tclr" data-i="' + z.id + '">Hapus Token</button>' : '') +
+            '<button class="b s d" data-a="zdel" data-i="' + z.id + '">Hapus Sesi</button>' +
+          '</td>' +
+        '</tr>';
+      }).join("") : '<tr><td colspan="7">Belum ada sesi ujian yang dibuat.</td></tr>') +
+      '</table>';
+  },
   mon() { const L = Object.entries(lv()); return '<table><tr><th>Peserta</th><th>Ujian</th><th>Soal ke</th><th>Terjawab</th><th>Ragu</th><th>Sisa waktu</th><th>Status</th><th></th></tr>' + (L.length ? L.map(([u, x]) => { const off = x.st !== "Selesai" && Date.now() - x.ts > OFF(); return '<tr><td>' + esc(u) + ' – ' + esc(x.n) + '</td><td>' + esc(x.m) + ' P' + x.p + '</td><td>' + x.no + '/' + x.tot + '</td><td>' + x.j + '</td><td>' + x.r + '</td><td>' + fmt(x.s) + '</td><td>' + (off ? "Terputus" : x.st) + '</td><td class="ac"><button class="b s d" data-a="rst" data-i="' + esc(u) + '">Reset</button></td></tr>'; }).join("") : '<tr><td colspan="8">Belum ada peserta yang mengerjakan.</td></tr>') + '</table>'; },
   ident() { const d = DB.ident; return '<div class="fg" style="max-width:480px"><label>Nama aplikasi</label><input id="a_in" value="' + esc(d.nama) + '"><label>Subjudul</label><input id="a_is" value="' + esc(d.sub) + '"><label>Logo aplikasi</label><div class="bar"><span class="logo2">' + (d.logo ? '<img src="' + d.logo + '" alt="Logo">' : "🎓") + '</span><input type="file" id="a_lg" accept="image/png,image/jpeg,image/webp" style="flex:1"></div><p class="mu" id="a_lm">Gunakan PNG atau JPG. Gambar diperkecil otomatis (maksimal 256 px).</p></div><div class="bar"><button class="b" data-a="isv">Simpan</button><button class="b d" data-a="ilg">Hapus logo</button></div>'; },
   kartu() {
     const Z = DB.sesi.filter(z => !F.ks || z.id === F.ks), C = [];
     Z.forEach(z => z.ps.forEach(u => { const x = DB.users.find(y => y.u === u); if (x) C.push({ s: x, z }); }));
     if (!F.ks) DB.users.filter(u => u.role !== "admin" && !DB.sesi.some(z => z.ps.includes(u.u))).forEach(x => C.push({ s: x, z: null }));
-    return '<div class="bar noprint"><select data-f="ks"><option value="">Semua sesi</option>' + DB.sesi.map(z => '<option value="' + z.id + '"' + (F.ks === z.id ? " selected" : "") + '>' + esc(z.nm) + '</option>').join("") + '</select><button class="b" data-a="prt">Cetak kartu</button><button class="b d" data-a="skc">Hapus sandi tercetak</button><span class="mu">' + C.length + ' kartu</span></div><div class="cards">' + C.map(({ s: x, z }) => { const e = z && DB.ujian.find(y => y.id === z.e); return '<div class="kt"><div class="kh"><b>KARTU UJIAN</b><span style="display:flex;gap:6px;align-items:center">' + (DB.ident.logo ? '<img src="' + DB.ident.logo + '" alt="" style="height:26px">' : "") + esc(DB.ident.nama) + '</span></div><table class="kd"><tr><td>Nama</td><td>' + esc(x.n) + '</td></tr><tr><td>Kelas</td><td>' + esc(x.k || "-") + '</td></tr><tr><td>Username</td><td><b>' + esc(x.u) + '</b></td></tr><tr><td>Kata sandi</td><td><b>' + esc(x.p || "-") + '</b></td></tr><tr><td>Mata uji</td><td>' + (e ? esc(e.mapel) + " (Paket " + e.paket + ")" : "-") + '</td></tr><tr><td>Sesi</td><td>' + (z ? esc(z.nm) : "-") + '</td></tr><tr><td>Tanggal</td><td>' + (z ? esc(z.tgl) : "-") + '</td></tr><tr><td>Jam mulai</td><td>' + (z ? esc(z.jam) : "-") + '</td></tr></table><p class="mu" style="margin:6px 0 0">Token ujian diberikan oleh proktor di ruang ujian.</p></div>'; }).join("") + '</div>';
+    return '<div class="bar noprint"><select data-f="ks"><option value="">Semua sesi</option>' + DB.sesi.map(z => '<option value="' + z.id + '"' + (F.ks === z.id ? " selected" : "") + '>' + esc(z.nm) + '</option>').join("") + '</select><button class="b" data-a="prt">Cetak kartu</button><button class="b d" data-a="skc">Hapus sandi tercetak</button><span class="mu">' + C.length + ' kartu</span></div><div class="cards">' + C.map(({ s: x, z }) => { const e = z && DB.ujian.find(y => y.id === z.e); return '<div class="kt"><div class="kh"><b>KARTU UJIAN</b><span style="display:flex;gap:6px;align-items:center">' + (DB.ident.logo ? '<img src="' + DB.ident.logo + '" alt="" style="height:26px">' : "") + esc(DB.ident.nama) + '</span></div><table class="kd"><tr><td>Nama</td><td>' + esc(x.n) + '</td></tr><tr><td>Kelas</td><td>' + esc(x.k || "-") + '</td></tr><tr><td>Username</td><td><b>' + esc(x.u) + '</b></td></tr><tr><td>Kata sandi</td><td><b>' + esc(x.p || "-") + '</b></td></tr><tr><td>Mata uji</td><td>' + (e ? esc(e.mapel) + " (Paket " + e.paket + ")" : "-") + '</td></tr><tr><td>Sesi</td><td>' + (z ? esc(z.nm) : "-") + '</td></tr><tr><td>Tanggal</td><td>' + (z ? esc(z.tgl) : "-") + '</td></tr><tr><td>Jam mulai</td><td>' + (z ? esc(z.jam) : "-") + '</td></tr></table><p class="mu" style="margin:6px 0 0">Token sesi diberikan oleh proktor di ruang ujian.</p></div>'; }).join("") + '</div>';
   },
   hasil() {
     const H = hs();
@@ -732,7 +761,8 @@ function readF() {
 
 function parseQ(txt) {
   const out = []; let c = null; const fl = () => { if (c && c.o.length === 4 && c.a >= 0) out.push(c); c = null; };
-  txt.split(/\r?\n/).forEach(l => {
+  txt.split(/?
+/).forEach(l => {
     l = l.trim(); if (!l) return; let m;
     if (m = l.match(/^(?:kunci|jawaban)\s*[:=]\s*([A-Da-d])/i)) { if (c) c.a = "abcd".indexOf(m[1].toLowerCase()); }
     else if (m = l.match(/^gambar\s*[:=]\s*(.+)/i)) { if (c) c.g = m[1].trim(); }
@@ -799,7 +829,8 @@ function act(a, i) {
     case "usv": { const o = { u: gv("a_u"), p: gv("a_pw"), n: gv("a_n"), g: gv("a_g"), k: gv("a_kl"), role: gv("a_r") === "admin" ? "admin" : undefined }; if (!o.u || !o.p || !o.n) return; const x = DB.users.findIndex(u => u.u === (i || o.u)); if (x >= 0) DB.users[x] = { ...DB.users[x], ...o }; else DB.users.push(o); done(); break; }
     case "udel": if (i === me.u) return; ask("Hapus pengguna " + esc(i) + "?", () => { DB.users = DB.users.filter(u => u.u !== i); done(); }); break;
     case "uimp": dlg('<h3>Impor siswa</h3><p class="mu">Satu baris per siswa: <b>username, kata sandi, nama, kelas, jenis kelamin</b> (L / P atau Laki-Laki / Perempuan). Pisahkan dengan koma, titik koma, atau tab.</p><div class="fg">' + fileBox + '</div>' + btns("uisv")); $("a_f").onchange = readF; break;
-    case "uisv": $("a_ta").value.split(/\r?\n/).forEach(l => { const c = l.split(/[,;\t]/).map(x => x.trim()); if (c.length < 3 || !c[0] || /^username$/i.test(c[0])) return; const rawG = (c[4] || "").toLowerCase(); const gNorm = /^l/.test(rawG) ? "Laki-Laki" : (/^p/.test(rawG) ? "Perempuan" : (c[4] || "")); const o = { u: c[0], p: c[1], n: c[2], k: c[3] || "", g: gNorm }, x = DB.users.findIndex(u => u.u === o.u); if (x >= 0) DB.users[x] = { ...DB.users[x], ...o }; else DB.users.push(o); }); done(); break;
+    case "uisv": $("a_ta").value.split(/?
+/).forEach(l => { const c = l.split(/[,;	]/).map(x => x.trim()); if (c.length < 3 || !c[0] || /^username$/i.test(c[0])) return; const rawG = (c[4] || "").toLowerCase(); const gNorm = /^l/.test(rawG) ? "Laki-Laki" : (/^p/.test(rawG) ? "Perempuan" : (c[4] || "")); const o = { u: c[0], p: c[1], n: c[2], k: c[3] || "", g: gNorm }, x = DB.users.findIndex(u => u.u === o.u); if (x >= 0) DB.users[x] = { ...DB.users[x], ...o }; else DB.users.push(o); }); done(); break;
     case "sadd": dlg(sf()); break;
     case "sed": dlg(sf(DB.soal.find(q => q.id === i))); break;
     case "ssv": {
@@ -837,14 +868,14 @@ function act(a, i) {
     case "sisv": { const m = gv("a_m"); if (!m) { $("a_msg").textContent = "Isi mata pelajaran dulu."; return; } const L = parseQ($("a_ta").value); if (!L.length) { $("a_msg").textContent = "Tidak ada soal yang terbaca."; return; } L.forEach((q, idx) => { const gVal = q.g || (gfCache[idx] && gfCache[idx].t === q.t ? gfCache[idx].g : ""); DB.soal.push({ id: uid(), mapel: m, topik: gv("a_t") || "-", paket: +gv("a_p"), s: "", g: gVal || "", t: q.t, o: q.o, a: q.a, tp: "pg" }); }); gfCache = []; done(); break; }
     case "gfi": { const u = gv("a_gf"), m = $("a_msg"); if (!u) return; m.textContent = "Mengambil soal & gambar..."; rpc("importForm", SES, u).then(r => { gfCache = r.q || []; $("a_ta").value = r.q.map((q, k) => (k + 1) + ". " + q.t + "\n" + q.o.map((o, j) => "ABCD"[j] + ". " + o).join("\n") + "\nKunci: " + "ABCD"[q.a] + (q.g ? "\nGambar: " + q.g : "")).join("\n"); const jmlGbr = r.q.filter(x => x.g).length; m.textContent = r.q.length + " soal diambil (" + jmlGbr + " bergambar)" + (r.skip ? ", " + r.skip + " dilewati" : "") + "."; }).catch(er => { m.textContent = "Gagal: " + (er && er.message || er); }); break; }
     case "eadd": dlg('<h3>Tambah ujian</h3><div class="fg"><label>Mata pelajaran</label><select id="a_m">' + opts(mapels()) + '</select><label>Paket</label><select id="a_p">' + [1, 2, 3, 4].map(p => '<option>' + p + '</option>').join("") + '</select><label>Durasi (menit)</label><input id="a_d" type="number" value="75"></div>' + btns("esv")); break;
-    case "esv": DB.ujian.push({ id: uid(), mapel: gv("a_m"), paket: +gv("a_p"), aktif: false, acak: true, token: "", menit: +gv("a_d") || 75 }); done(); break;
+    case "esv": DB.ujian.push({ id: uid(), mapel: gv("a_m"), paket: +gv("a_p"), aktif: false, acak: true, menit: +gv("a_d") || 75 }); done(); break;
     case "eac": { const e = DB.ujian.find(x => x.id === i); e.acak = e.acak === false; done(); break; }
     case "etg": { const e = DB.ujian.find(x => x.id === i); if (!e.aktif) DB.ujian.forEach(x => { if (x.mapel === e.mapel) x.aktif = false; }); e.aktif = !e.aktif; done(); break; }
     case "edel": ask("Hapus ujian ini?", () => { DB.ujian = DB.ujian.filter(e => e.id !== i); done(); }); break;
-    case "tgen": DB.ujian.find(e => e.id === i).token = rtok().slice(0, 6); done(); break;
-    case "tclr": DB.ujian.find(e => e.id === i).token = ""; done(); break;
+    case "tgen": { const z = DB.sesi.find(x => x.id === i); if (z) z.token = rtok().slice(0, 6); done(); break; }
+    case "tclr": { const z = DB.sesi.find(x => x.id === i); if (z) z.token = ""; done(); break; }
     case "zadd": if (!DB.ujian.length) { dlg('<p>Buat ujian terlebih dahulu.</p><div class="bar"><button class="b" data-a="x">Tutup</button></div>'); break; } dlg('<h3>Buat sesi ujian</h3><div class="fg"><label>Nama sesi</label><input id="a_n" placeholder="Sesi 1 - Ruang A"><label>Ujian</label><select id="a_e">' + DB.ujian.map(e => '<option value="' + e.id + '">' + esc(e.mapel) + ' – Paket ' + e.paket + '</option>').join("") + '</select><label>Tanggal</label><input type="date" id="a_d"><label>Jam mulai</label><input type="time" id="a_h"><label>Batas masuk (menit setelah jam mulai, 0 = tanpa batas)</label><input id="a_b" value="30" min="0"><label>Peserta <span style="font-weight:400"><input type="checkbox" id="a_all" style="width:auto"> pilih semua</span></label><div id="a_pl" style="max-height:160px;overflow:auto;border:1px solid var(--bd);border-radius:6px;padding:6px">' + pl(DB.ujian[0].id) + '</div></div>' + btns("zsv")); break;
-    case "zsv": { const ps = [...document.querySelectorAll(".a_pc:checked")].map(c => c.value), o = { id: uid(), nm: gv("a_n"), e: gv("a_e"), tgl: gv("a_d"), jam: gv("a_h"), bm: +gv("a_b") || 0, ps }; if (!o.nm || !o.e || !o.tgl || !o.jam || !ps.length) return; DB.sesi.push(o); done(); break; }
+    case "zsv": { const ps = [...document.querySelectorAll(".a_pc:checked")].map(c => c.value), o = { id: uid(), nm: gv("a_n"), e: gv("a_e"), tgl: gv("a_d"), jam: gv("a_h"), bm: +gv("a_b") || 0, ps, token: "" }; if (!o.nm || !o.e || !o.tgl || !o.jam || !ps.length) return; DB.sesi.push(o); done(); break; }
     case "zdel": ask("Hapus sesi ini?", () => { DB.sesi = DB.sesi.filter(z => z.id !== i); done(); }); break;
     case "isv": DB.ident = { nama: gv("a_in") || "PLATFORM TKA", sub: gv("a_is"), logo: tmpLogo !== undefined ? tmpLogo : DB.ident.logo }; tmpLogo = undefined; save(); applyIdent(); nav(page); break;
     case "ilg": DB.ident.logo = ""; tmpLogo = undefined; save(); applyIdent(); nav(page); break;
