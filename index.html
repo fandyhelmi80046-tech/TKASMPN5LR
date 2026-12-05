@@ -159,9 +159,14 @@ th{background:var(--fl);font-weight:600}.ac{white-space:nowrap}
 .badge-tp.rd{background:#fee2e2;color:#b91c1c}
 .pbar{background:#e2e8f0;border-radius:99px;height:8px;width:100%;min-width:70px;overflow:hidden}
 .pbar div{height:100%;border-radius:99px;transition:width .25s}
+.eval-box{background:#fff8f8;border:1px solid #fecaca;border-left:4px solid var(--rd);border-radius:8px;padding:14px 16px;margin-top:14px}
+.eval-box.ok{background:#f0fdf4;border-color:#bbf7d0;border-left-color:var(--gn)}
+.eval-box h4{margin:0 0 6px;font-size:13.5px;color:#1e293b}
+.eval-box ul{margin:4px 0 0;padding-left:20px;color:#334155;font-size:12.5px}
+.eval-box li{margin-bottom:4px}
 #dm{max-width:600px;max-height:92vh;overflow:auto}
 @media (max-width:760px){.adm{grid-template-columns:1fr}.side{flex-direction:row;flex-wrap:wrap}}
-@media print{#ttl{display:none}.cards{grid-template-columns:1fr 1fr}.kt{background:#fff;color:#000;border-color:#000}.side,.noprint{display:none!important}.adm{display:block}.cont{padding:0}body,table{background:#fff;color:#000}.pbar{border:1px solid #999}}
+@media print{#ttl{display:none}.cards{grid-template-columns:1fr 1fr}.kt{background:#fff;color:#000;border-color:#000}.side,.noprint{display:none!important}.adm{display:block}.cont{padding:0}body,table{background:#fff;color:#000}.pbar{border:1px solid #999}.eval-box{background:#fff;border:1px solid #999}}
 </style>
 </head>
 <body class="st">
@@ -285,7 +290,7 @@ th{background:var(--fl);font-weight:600}.ac{white-space:nowrap}
 const API_URL = "https://script.google.com/macros/s/AKfycbw_mgfhp22-2B-05tqHvvh3s7C69oPYr8i2AyxVx704y1SndFZPVWQQ27X2qWK0PYbs/exec";
 
 document.addEventListener("DOMContentLoaded", function() {
-const VER = "2026-12-04.TokenPerSesi+AnalisisSoal+AutoFS";
+const VER = "2026-12-05.TokenPerSesi+EvaluasiButirSoal+AutoFS";
 const $ = i => document.getElementById(i);
 const on = (i, ev, fn) => { const el = $(i); if (el) el[ev] = fn; };
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -686,7 +691,7 @@ const P = {
       return { ...h, bb: b, tt: d.length, nl: d.length ? Math.round(b / d.length * 100) : 0 };
     }).filter(r => r.tt > 0);
 
-    // Hitung Analisis Butir Soal per Nomor
+    // Evaluasi Hasil Ujian per Nomor Soal
     let analisisHtml = "";
     if (F.hm) {
       const targetPaket = F.hp ? Number(F.hp) : (Hsub.length ? Hsub[0].p : 1);
@@ -696,6 +701,8 @@ const P = {
 
       if (Rpaket.length && maxNo > 0) {
         const rowsA = [];
+        const remedialList = [];
+
         for (let idx = 0; idx < maxNo; idx++) {
           let bCount = 0, sCount = 0, topikNama = bankSoal[idx] ? bankSoal[idx].topik : "-";
           Rpaket.forEach(h => {
@@ -706,22 +713,85 @@ const P = {
           });
           const totPeserta = bCount + sCount;
           if (!totPeserta) continue;
-          const pct = Math.round((bCount / totPeserta) * 100);
-          const barColor = pct >= 70 ? "#198754" : (pct >= 40 ? "#f59e0b" : "#d92638");
-          const katBadge = pct >= 70 ? '<span class="badge-tp bs">Mudah (' + pct + '%)</span>' : (pct >= 40 ? '<span class="badge-tp pgk">Sedang (' + pct + '%)</span>' : '<span class="badge-tp rd">Sukar (' + pct + '%)</span>');
-          const teksSoal = bankSoal[idx] ? esc(bankSoal[idx].t.length > 85 ? bankSoal[idx].t.slice(0, 85) + "…" : bankSoal[idx].t) : '<span class="mu">(Soal telah dihapus dari Master Soal)</span>';
-          rowsA.push('<tr><td><b>' + (idx + 1) + '</b></td><td>' + esc(topikNama) + '</td><td>' + teksSoal + '</td><td style="color:var(--gn);font-weight:700">' + bCount + '</td><td style="color:var(--rd);font-weight:700">' + sCount + '</td><td>' + totPeserta + '</td><td><div class="pbar"><div style="width:' + pct + '%;background:' + barColor + '"></div></div><div style="margin-top:4px">' + katBadge + '</div></td></tr>');
+
+          // Persentase benar 1 desimal jika tidak bulat
+          const rawPct = (bCount / totPeserta) * 100;
+          const pctStr = Number.isInteger(rawPct) ? String(rawPct) : rawPct.toFixed(1);
+          const barW = Math.round(rawPct);
+
+          // Kategori Tingkat Kesukaran: Mudah (>70%), Sedang (30-70%), Sukar (<30%)
+          let katBadge = "";
+          let tindakLanjut = "";
+          if (rawPct > 70) {
+            katBadge = '<span class="badge-tp bs">Mudah</span>';
+            tindakLanjut = 'Pertahankan / Soal baik (Dikuasai mayoritas siswa)';
+          } else if (rawPct >= 30) {
+            katBadge = '<span class="badge-tp pgk">Sedang</span>';
+            tindakLanjut = 'Pengayaan & diskusi pembahasan kelas';
+          } else {
+            katBadge = '<span class="badge-tp rd">Sukar</span>';
+            tindakLanjut = '<b style="color:var(--rd)">Wajib dibahas ulang & remedial materi</b>';
+          }
+
+          if (sCount > 0) {
+            remedialList.push({
+              no: idx + 1,
+              benar: bCount,
+              salah: sCount,
+              tot: totPeserta,
+              pct: rawPct,
+              pctStr: pctStr,
+              topik: topikNama
+            });
+          }
+
+          const barColor = rawPct > 70 ? "#198754" : (rawPct >= 30 ? "#f59e0b" : "#d92638");
+          const teksSoal = bankSoal[idx] ? esc(bankSoal[idx].t.length > 70 ? bankSoal[idx].t.slice(0, 70) + "…" : bankSoal[idx].t) : '<span class="mu">(Soal dihapus)</span>';
+
+          rowsA.push(
+            '<tr>' +
+              '<td><b>Soal ' + (idx + 1) + '</b><br><small class="mu">' + esc(topikNama) + '</small></td>' +
+              '<td>' + teksSoal + '</td>' +
+              '<td style="color:var(--gn);font-weight:700">' + bCount + '</td>' +
+              '<td style="color:var(--rd);font-weight:700">' + sCount + '</td>' +
+              '<td><b>' + pctStr + '%</b><div class="pbar" style="margin-top:4px"><div style="width:' + barW + '%;background:' + barColor + '"></div></div></td>' +
+              '<td>' + katBadge + '</td>' +
+              '<td>' + tindakLanjut + '</td>' +
+            '</tr>'
+          );
         }
+
+        // Ringkasan nomor soal yang perlu dibahas ulang atau diremedialkan (urut dari salah terbanyak)
+        remedialList.sort((a, b) => b.salah - a.salah || a.no - b.no);
+        const prioritas = remedialList.filter(x => x.pct <= 70);
+        const targetRingkasan = prioritas.length ? prioritas : remedialList.slice(0, 5);
+
+        let ringkasanHtml = "";
+        if (!remedialList.length) {
+          ringkasanHtml = '<div class="eval-box ok"><h4>✅ Ringkasan Tindak Lanjut & Remedial</h4><p style="margin:0;font-size:12.5px">Seluruh soal (100%) dijawab benar oleh semua peserta. Tidak ada materi yang perlu diremedialkan.</p></div>';
+        } else {
+          const itemsHtml = targetRingkasan.map(x => {
+            const labelStatus = x.pct < 30 ? '<b style="color:var(--rd)">[Prioritas Utama - Sukar]</b>' : (x.pct <= 70 ? '<b style="color:#b45309">[Perlu Pembahasan - Sedang]</b>' : '<span class="mu">[Evaluasi Ringan]</span>');
+            return '<li><b>Soal Nomor ' + x.no + '</b> (Topik: <i>' + esc(x.topik) + '</i>) — Dijawab salah oleh <b>' + x.salah + ' dari ' + x.tot + ' siswa</b> (Benar: ' + x.pctStr + '%) ' + labelStatus + '</li>';
+          }).join("");
+
+          ringkasanHtml = '<div class="eval-box">' +
+            '<h4>📌 Ringkasan Nomor Soal yang Perlu Dibahas Ulang / Diremedialkan (Urutan Salah Terbanyak)</h4>' +
+            '<ul>' + itemsHtml + '</ul>' +
+          '</div>';
+        }
+
         analisisHtml = '<hr style="border:0;border-top:2px solid var(--bd);margin:26px 0 18px">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">' +
-          '<h3 style="margin:0">Analisis Butir Soal – ' + esc(F.hm) + ' (Paket ' + targetPaket + ')</h3>' +
-          '<span class="mu">Total peserta dianalisis: <b>' + Rpaket.length + ' siswa</b></span></div>' +
-          '<table><tr><th>No Soal</th><th>Topik</th><th>Cuplikan Pertanyaan</th><th>Jawab Benar</th><th>Jawab Salah</th><th>Peserta</th><th>Ketuntasan & Tingkat Kesukaran</th></tr>' + rowsA.join("") + '</table>';
+          '<h3 style="margin:0">Evaluasi Hasil Ujian per Nomor Soal – ' + esc(F.hm) + ' (Paket ' + targetPaket + ')</h3>' +
+          '<span class="mu">Total peserta: <b>' + Rpaket.length + ' orang</b> · Kriteria: Mudah (&gt;70%), Sedang (30–70%), Sukar (&lt;30%)</span></div>' +
+          '<table><tr><th>Nomor Soal</th><th>Cuplikan Soal</th><th>Jumlah Benar</th><th>Jumlah Salah</th><th>Persentase Benar (%)</th><th>Kategori Tingkat Kesukaran</th><th>Keterangan Tindak Lanjut</th></tr>' + rowsA.join("") + '</table>' +
+          ringkasanHtml;
       } else {
-        analisisHtml = '<hr style="border:0;border-top:2px solid var(--bd);margin:26px 0 18px"><h3>Analisis Butir Soal</h3><p class="mu">Belum ada peserta yang menyelesaikan ujian untuk <b>' + esc(F.hm) + ' (Paket ' + targetPaket + ')</b>.</p>';
+        analisisHtml = '<hr style="border:0;border-top:2px solid var(--bd);margin:26px 0 18px"><h3>Evaluasi Hasil Ujian per Nomor Soal</h3><p class="mu">Belum ada peserta yang menyelesaikan ujian untuk <b>' + esc(F.hm) + ' (Paket ' + targetPaket + ')</b>.</p>';
       }
     } else {
-      analisisHtml = '<hr style="border:0;border-top:2px solid var(--bd);margin:26px 0 18px"><h3>Analisis Butir Soal</h3><p class="mu">Pilih <b>Mata Pelajaran</b> (dan Paket) pada filter di atas untuk menampilkan jumlah siswa yang menjawab benar dan salah pada setiap nomor soal.</p>';
+      analisisHtml = '<hr style="border:0;border-top:2px solid var(--bd);margin:26px 0 18px"><h3>Evaluasi Hasil Ujian per Nomor Soal</h3><p class="mu">Pilih <b>Mata Pelajaran</b> (dan Paket) pada filter di atas untuk menampilkan tabel evaluasi per nomor soal beserta ringkasan soal yang perlu diremedialkan.</p>';
     }
 
     return '<div class="bar noprint"><select data-f="hm"><option value="">Semua mapel</option>' + opts(M, F.hm) + '</select><select data-f="hp"><option value="">Semua paket</option>' + [1, 2, 3, 4].map(p => '<option value="' + p + '"' + (F.hp == p ? " selected" : "") + '>Paket ' + p + '</option>').join("") + '</select><select data-f="ht"><option value="">Semua topik</option>' + opts(T, F.ht) + '</select><button class="b" data-a="prt">Cetak</button><button class="b" data-a="xls">Ekspor ke Google Sheets</button></div>' +
